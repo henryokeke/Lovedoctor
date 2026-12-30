@@ -99,6 +99,14 @@ export interface EducationItem {
   featured?: boolean;
 }
 
+export interface PostComment {
+  id: string;
+  authorName: string;
+  content: string;
+  isAdminReply: boolean;
+  createdAt: string;
+}
+
 export const MC_EVENT_TYPES = [
   'Wedding Ceremony',
   'Traditional Marriage',

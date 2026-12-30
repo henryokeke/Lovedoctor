@@ -1,0 +1,34 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isVerifiedAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && (
+          request.auth.token.email == 'ifeanyihenryokeke71@gmail.com'
+          || request.auth.token.email == 'deprinceman0110@gmail.com'
+        );
+    }
+
+    match /videos/{folder}/{fileName} {
+      allow read: if true;
+      allow write: if isVerifiedAdmin()
+        && request.resource.size < 100 * 1024 * 1024
+        && request.resource.contentType.matches('video/.*');
+      allow delete: if isVerifiedAdmin();
+    }
+
+    match /audio/{folder}/{fileName} {
+      allow read: if true;
+      allow write: if isVerifiedAdmin()
+        && request.resource.size < 50 * 1024 * 1024
+        && request.resource.contentType.matches('audio/.*');
+      allow delete: if isVerifiedAdmin();
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

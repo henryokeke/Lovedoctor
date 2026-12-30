@@ -8,7 +8,12 @@ import {
 } from '../types';
 import { SafeImage } from './SafeImage';
 import { McPhotoSlider } from './McPhotoSlider';
-import { formatShortDate, parseEmbedVideoUrl, safeExternalUrl } from '../utils/storage';
+import {
+  formatShortDate,
+  isDirectVideoUrl,
+  parseEmbedVideoUrl,
+  safeExternalUrl,
+} from '../utils/storage';
 import { submitEnquiryToCloud } from '../services/firestoreService';
 
 interface McPortfolioPageProps {
@@ -86,6 +91,7 @@ export const McPortfolioPage: React.FC<McPortfolioPageProps> = ({ items }) => {
 
   const embedUrl = selectedItem ? parseEmbedVideoUrl(selectedItem.videoUrl) : null;
   const safeVideoUrl = selectedItem ? safeExternalUrl(selectedItem.videoUrl) : null;
+  const isUploadedVideo = selectedItem ? isDirectVideoUrl(selectedItem.videoUrl) : false;
 
   return (
     <main>
@@ -472,6 +478,16 @@ export const McPortfolioPage: React.FC<McPortfolioPageProps> = ({ items }) => {
                   allowFullScreen
                 />
               </div>
+            ) : isUploadedVideo && safeVideoUrl ? (
+              <div className="aspect-video w-full bg-black mb-5 overflow-hidden">
+                <video
+                  src={safeVideoUrl}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  className="w-full h-full object-contain bg-black"
+                />
+              </div>
             ) : (
               <div className="aspect-[16/10] w-full bg-[#FDF5F6] mb-5 overflow-hidden">
                 <SafeImage
@@ -487,7 +503,7 @@ export const McPortfolioPage: React.FC<McPortfolioPageProps> = ({ items }) => {
             <p className="text-sm md:text-[15px] text-[#5C5454] leading-relaxed mb-4">
               {selectedItem.highlight}
             </p>
-            {safeVideoUrl && !embedUrl && (
+            {safeVideoUrl && !embedUrl && !isUploadedVideo && (
               <a
                 href={safeVideoUrl}
                 target="_blank"

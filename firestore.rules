@@ -285,6 +285,23 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
+    function isValidPostLike(data) {
+      return data.keys().hasAll(['createdAt'])
+        && data.keys().hasOnly(['createdAt'])
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    function isValidPostComment(data) {
+      return data.keys().hasAll(['authorName', 'content', 'isAdminReply', 'createdAt'])
+        && data.keys().hasOnly(['authorName', 'content', 'isAdminReply', 'createdAt'])
+        && isBoundedString(data.authorName, 2, 80)
+        && isBoundedString(data.content, 2, 1500)
+        && data.isAdminReply is bool
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
     // -------------------------------------------------------------------------
     // Health Check Document (startup testConnection)
     // -------------------------------------------------------------------------
@@ -402,6 +419,33 @@ service cloud.firestore {
           'reflectionPrompts', 'featured', 'updatedAt'
         ]);
       allow delete: if isSignedIn() && isValidId(itemId) && isAdmin();
+
+      match /likes/{likeId} {
+        allow get: if isValidId(itemId) && isValidId(likeId);
+        allow list: if isValidId(itemId);
+        allow create: if isValidId(itemId)
+          && isValidId(likeId)
+          && likeId.size() >= 12
+          && exists(/databases/$(database)/documents/education/$(itemId))
+          && isValidPostLike(incoming());
+        allow update: if false;
+        allow delete: if isValidId(itemId) && isValidId(likeId) && likeId.size() >= 12;
+      }
+
+      match /comments/{commentId} {
+        allow get: if isValidId(itemId) && isValidId(commentId);
+        allow list: if true;
+        allow create: if isValidId(itemId)
+          && isValidId(commentId)
+          && exists(/databases/$(database)/documents/education/$(itemId))
+          && isValidPostComment(incoming())
+          && (incoming().isAdminReply == false || isAdmin());
+        allow update: if false;
+        allow delete: if isSignedIn()
+          && isValidId(itemId)
+          && isValidId(commentId)
+          && isAdmin();
+      }
     }
 
     // -------------------------------------------------------------------------

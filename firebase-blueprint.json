@@ -262,6 +262,27 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "PostLike": {
+      "title": "PostLike",
+      "description": "Per-voter like marker stored under /education/{itemId}/likes/{likeId}. Contains no PII.",
+      "type": "object",
+      "properties": {
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["createdAt"]
+    },
+    "PostComment": {
+      "title": "PostComment",
+      "description": "Public comment on an educational post stored under /education/{itemId}/comments/{commentId}.",
+      "type": "object",
+      "properties": {
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "content": { "type": "string", "minLength": 2, "maxLength": 1500 },
+        "isAdminReply": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorName", "content", "isAdminReply", "createdAt"]
     }
   },
   "firestore": {
@@ -276,6 +297,14 @@
     "/education/{itemId}": {
       "schema": { "$ref": "#/entities/EducationItem" },
       "description": "Publicly readable relationship education library managed by admin."
+    },
+    "/education/{itemId}/likes/{likeId}": {
+      "schema": { "$ref": "#/entities/PostLike" },
+      "description": "Anonymous per-device like markers for educational posts."
+    },
+    "/education/{itemId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/PostComment" },
+      "description": "Public comments on educational posts; deletion restricted strictly to authorized admins."
     },
     "/mcPortfolio/{itemId}": {
       "schema": { "$ref": "#/entities/McPortfolioItem" },

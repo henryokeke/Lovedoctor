@@ -18,6 +18,7 @@ import {
 } from './data/defaultData';
 import {
   checkIsAdminUser,
+  deleteEducationItemInCloud,
   fetchEducationItems,
   fetchFounderProfile,
   fetchMcPortfolioItems,
@@ -100,34 +101,41 @@ export default function App() {
   }, [evaluateAccess]);
 
   const loadPublicContent = useCallback(async () => {
-    try {
-      const [profileRes, eduRes, mcRes, radioSettingsRes, radioProgsRes] =
-        await Promise.all([
-          fetchFounderProfile(),
-          fetchEducationItems(),
-          fetchMcPortfolioItems(),
-          fetchRadioSettings(),
-          fetchRadioProgrammes(false).catch((err) => {
-            console.warn('Could not load radio programmes yet:', err);
-            return [] as RadioProgramme[];
-          }),
-        ]);
-      setProfile(profileRes.profile);
-      setEducationItems(eduRes.items);
-      setPortfolioItems(mcRes.items);
-      setRadioSettings(radioSettingsRes.settings);
-      setRadioProgrammes(radioProgsRes);
-      setCloudSeeded(
-        profileRes.existsInCloud && eduRes.existsInCloud && mcRes.existsInCloud
-      );
-    } catch (err) {
-      console.error('Could not load public content from Firestore:', err);
+    const [profileRes, eduRes, mcRes, radioSettingsRes, radioProgsRes] =
+      await Promise.allSettled([
+        fetchFounderProfile(),
+        fetchEducationItems(),
+        fetchMcPortfolioItems(),
+        fetchRadioSettings(),
+        fetchRadioProgrammes(false),
+      ]);
+
+    const profileExists =
+      profileRes.status === 'fulfilled' && profileRes.value.existsInCloud;
+    const eduExists = eduRes.status === 'fulfilled' && eduRes.value.existsInCloud;
+    const mcExists = mcRes.status === 'fulfilled' && mcRes.value.existsInCloud;
+
+    if (profileRes.status === 'fulfilled') setProfile(profileRes.value.profile);
+    if (eduRes.status === 'fulfilled') setEducationItems(eduRes.value.items);
+    if (mcRes.status === 'fulfilled') setPortfolioItems(mcRes.value.items);
+    if (radioSettingsRes.status === 'fulfilled') {
+      setRadioSettings(radioSettingsRes.value.settings);
     }
+    if (radioProgsRes.status === 'fulfilled') {
+      setRadioProgrammes(radioProgsRes.value);
+    }
+
+    setCloudSeeded(profileExists && eduExists && mcExists);
   }, []);
 
   useEffect(() => {
     void testConnection();
     void loadPublicContent();
+    const handleOnline = () => {
+      void loadPublicContent();
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
   }, [loadPublicContent]);
 
   useEffect(() => {
@@ -196,7 +204,14 @@ export default function App() {
             <EducationPage
               items={educationItems}
               selectedItem={selectedEducation}
+              isAdmin={isAdmin}
+              adminName={profile.fullName}
               onSelectItem={setSelectedEducation}
+              onDeletePost={async (id) => {
+                if (!isAdmin) return;
+                await deleteEducationItemInCloud(id);
+                setEducationItems((prev) => prev.filter((item) => item.id !== id));
+              }}
             />
           )}
 

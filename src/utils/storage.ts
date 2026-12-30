@@ -83,3 +83,38 @@ export function safeExternalUrl(url?: string): string | null {
   }
 }
 
+export function isDirectVideoUrl(url?: string): boolean {
+  const safe = safeExternalUrl(url);
+  if (!safe) return false;
+  if (/\.(mp4|webm|mov|m4v|ogv|ogg)(\?|#|$)/i.test(safe)) return true;
+  if (
+    safe.includes('firebasestorage.googleapis.com') &&
+    (safe.includes('/videos/') || safe.includes('%2Fvideos%2F'))
+  ) {
+    return true;
+  }
+  return false;
+}
+
+const VOTER_STORAGE_KEY = 'lc_voter_id';
+
+export function getOrCreateVoterId(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    const existing = window.localStorage.getItem(VOTER_STORAGE_KEY);
+    if (existing && /^[a-zA-Z0-9_-]{12,64}$/.test(existing)) {
+      return existing;
+    }
+    const randomPart =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID().replace(/[^a-zA-Z0-9_-]/g, '')
+        : `${Date.now()}${Math.random().toString(36).slice(2, 12)}`;
+    const nextId = `v_${randomPart}`.slice(0, 48);
+    window.localStorage.setItem(VOTER_STORAGE_KEY, nextId);
+    return nextId;
+  } catch {
+    return `v_${Date.now()}${Math.random().toString(36).slice(2, 10)}`;
+  }
+}
+
+

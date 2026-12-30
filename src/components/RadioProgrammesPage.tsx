@@ -8,7 +8,12 @@ import {
 } from '../types';
 import { BRAND_IMAGES } from '../data/defaultData';
 import { SafeImage } from './SafeImage';
-import { formatShortDate, parseEmbedVideoUrl, safeExternalUrl } from '../utils/storage';
+import {
+  formatShortDate,
+  isDirectVideoUrl,
+  parseEmbedVideoUrl,
+  safeExternalUrl,
+} from '../utils/storage';
 
 interface RadioProgrammesPageProps {
   profile: FounderProfile;
@@ -39,6 +44,13 @@ export const RadioProgrammesPage: React.FC<RadioProgrammesPageProps> = ({
     const videoEmbed = parseEmbedVideoUrl(item.videoUrl);
     const safeAudioUrl = safeExternalUrl(item.audioUrl);
     const safeVideoUrl = safeExternalUrl(item.videoUrl);
+    const isUploadedVideo = isDirectVideoUrl(item.videoUrl);
+    const isDirectAudio = Boolean(
+      safeAudioUrl &&
+        (/\.(mp3|wav|ogg|m4a)(\?|#|$)/i.test(safeAudioUrl) ||
+          (safeAudioUrl.includes('firebasestorage.googleapis.com') &&
+            (safeAudioUrl.includes('/audio/') || safeAudioUrl.includes('%2Faudio%2F'))))
+    );
     return (
       <article
         key={item.id}
@@ -54,12 +66,22 @@ export const RadioProgrammesPage: React.FC<RadioProgrammesPageProps> = ({
               allowFullScreen
             />
           </div>
+        ) : isUploadedVideo && safeVideoUrl ? (
+          <div className="aspect-video w-full bg-black overflow-hidden">
+            <video
+              src={safeVideoUrl}
+              controls
+              playsInline
+              preload="metadata"
+              className="w-full h-full object-contain bg-black"
+            />
+          </div>
         ) : item.imageUrl ? (
           <div className="aspect-[16/10] w-full bg-[#FDF5F6] overflow-hidden">
             <SafeImage
               src={item.imageUrl}
               alt={item.title}
-              className="w-full h-full object-cover"
+              className="w-full h-full object-cover object-top"
               fallbackTitle={item.title}
               fallbackVariant="event"
             />
@@ -81,11 +103,11 @@ export const RadioProgrammesPage: React.FC<RadioProgrammesPageProps> = ({
             {item.description}
           </p>
 
-          {(safeAudioUrl || (safeVideoUrl && !videoEmbed)) && (
+          {(safeAudioUrl || (safeVideoUrl && !videoEmbed && !isUploadedVideo)) && (
             <div className="pt-4 border-t border-[#EDE4E5] space-y-3">
               {safeAudioUrl && (
                 <div>
-                  {/\.(mp3|wav|ogg|m4a)(\?|$)/i.test(safeAudioUrl) ? (
+                  {isDirectAudio ? (
                     <audio controls className="w-full h-10" src={safeAudioUrl}>
                       Your browser does not support embedded audio playback.
                     </audio>
@@ -103,7 +125,7 @@ export const RadioProgrammesPage: React.FC<RadioProgrammesPageProps> = ({
                 </div>
               )}
 
-              {safeVideoUrl && !videoEmbed && (
+              {safeVideoUrl && !videoEmbed && !isUploadedVideo && (
                 <a
                   href={safeVideoUrl}
                   target="_blank"

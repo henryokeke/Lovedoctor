@@ -12,6 +12,8 @@ import {
   updateRadioProgrammeInCloud,
 } from '../services/firestoreService';
 import { compressImageFile, formatShortDate } from '../utils/storage';
+import { uploadMediaFileToStorage } from '../services/storageService';
+import { VideoUploadField } from './VideoUploadField';
 
 interface RadioAdminPanelProps {
   currentUserUid: string;
@@ -48,8 +50,31 @@ export const RadioAdminPanel: React.FC<RadioAdminPanelProps> = ({
     published: true,
   });
   const [savingItem, setSavingItem] = useState(false);
+  const [uploadingAudio, setUploadingAudio] = useState(false);
+  const [audioProgress, setAudioProgress] = useState(0);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const audioInputRef = useRef<HTMLInputElement>(null);
+
+  const handleAudioUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingAudio(true);
+    setAudioProgress(0);
+    try {
+      const url = await uploadMediaFileToStorage(file, 'radio', 'audio', setAudioProgress);
+      setForm((prev) => ({ ...prev, audioUrl: url }));
+      onNotice('success', `Audio "${file.name}" uploaded successfully.`);
+    } catch (err) {
+      onNotice(
+        'error',
+        err instanceof Error ? err.message : 'Unable to upload audio file.'
+      );
+    } finally {
+      setUploadingAudio(false);
+      e.target.value = '';
+    }
+  };
 
   useEffect(() => {
     setSettingsDraft(radioSettings);
@@ -505,33 +530,48 @@ export const RadioAdminPanel: React.FC<RadioAdminPanelProps> = ({
 
             <div>
               <label className="block text-xs text-[#5C5454] mb-1">
-                Audio Recording Link (MP3 / external)
+                Audio Recording (upload or link)
               </label>
-              <input
-                type="url"
-                maxLength={1000}
-                value={form.audioUrl}
-                onChange={(e) =>
-                  setForm((prev) => ({ ...prev, audioUrl: e.target.value }))
-                }
-                placeholder="https://..."
-                className="w-full px-3 py-2 text-sm bg-white border border-[#EDE4E5]"
-              />
+              <div className="flex gap-2">
+                <input
+                  type="url"
+                  maxLength={1000}
+                  disabled={uploadingAudio}
+                  value={form.audioUrl}
+                  onChange={(e) =>
+                    setForm((prev) => ({ ...prev, audioUrl: e.target.value }))
+                  }
+                  placeholder="https://..."
+                  className="flex-1 min-w-0 px-3 py-2 text-sm bg-white border border-[#EDE4E5]"
+                />
+                <input
+                  ref={audioInputRef}
+                  type="file"
+                  accept="audio/mpeg,audio/mp4,audio/wav,audio/ogg,audio/*"
+                  onChange={handleAudioUpload}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  disabled={uploadingAudio}
+                  onClick={() => audioInputRef.current?.click()}
+                  className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium border border-[#EDE4E5] bg-[#FDF5F6] hover:bg-[#FDF1F2] shrink-0 disabled:opacity-60 cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{uploadingAudio ? `${audioProgress}%` : 'Upload'}</span>
+                </button>
+              </div>
             </div>
 
-            <div>
-              <label className="block text-xs text-[#5C5454] mb-1">
-                Video Link (YouTube / Vimeo)
-              </label>
-              <input
-                type="url"
-                maxLength={1000}
+            <div className="md:col-span-3">
+              <VideoUploadField
+                label="Programme Video (upload from device or paste link, optional)"
+                folder="radio"
                 value={form.videoUrl}
-                onChange={(e) =>
-                  setForm((prev) => ({ ...prev, videoUrl: e.target.value }))
+                onChange={(nextUrl) =>
+                  setForm((prev) => ({ ...prev, videoUrl: nextUrl }))
                 }
-                placeholder="https://youtube.com/..."
-                className="w-full px-3 py-2 text-sm bg-white border border-[#EDE4E5]"
+                onNotice={onNotice}
               />
             </div>
           </div>

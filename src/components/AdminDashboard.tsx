@@ -54,6 +54,7 @@ import { BRAND_IMAGES } from '../data/defaultData';
 import { FounderPortrait, SafeImage } from './SafeImage';
 import { RadioAdminPanel } from './RadioAdminPanel';
 import { AuthorizedAccessPanel } from './AuthorizedAccessPanel';
+import { VideoUploadField } from './VideoUploadField';
 
 type AdminTab =
   | 'overview'
@@ -1594,22 +1595,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   className="w-full px-3.5 py-2.5 text-sm bg-[#FFFFFF] border border-[#EDE4E5]"
                 />
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs text-[#5C5454] mb-1">
-                      Video URL (YouTube / Vimeo, optional)
-                    </label>
-                    <input
-                      type="url"
-                      maxLength={1000}
-                      value={eduForm.videoUrl}
-                      onChange={(e) =>
-                        setEduForm((prev) => ({ ...prev, videoUrl: e.target.value }))
-                      }
-                      placeholder="https://youtube.com/watch?v=..."
-                      className="w-full px-3 py-2 text-sm bg-[#FFFFFF] border border-[#EDE4E5]"
-                    />
-                  </div>
+                <div className="grid grid-cols-1 gap-4">
+                  <VideoUploadField
+                    label="Video Lesson (upload from device or paste link, optional)"
+                    folder="education"
+                    value={eduForm.videoUrl ?? ''}
+                    onChange={(nextUrl) =>
+                      setEduForm((prev) => ({ ...prev, videoUrl: nextUrl }))
+                    }
+                    onNotice={showNotice}
+                  />
                   <div>
                     <label className="block text-xs text-[#5C5454] mb-1">
                       Cover image (upload or URL)
@@ -1846,19 +1841,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </button>
                     </div>
                   </div>
-                  <div>
-                    <label className="block text-xs text-[#5C5454] mb-1">
-                      Video URL (YouTube / Vimeo, optional)
-                    </label>
-                    <input
-                      type="url"
-                      maxLength={1000}
-                      value={mcForm.videoUrl}
-                      onChange={(e) =>
-                        setMcForm((prev) => ({ ...prev, videoUrl: e.target.value }))
+                  <div className="md:col-span-2">
+                    <VideoUploadField
+                      label="Event Video (upload from device or paste link, optional)"
+                      folder="mc"
+                      value={mcForm.videoUrl ?? ''}
+                      onChange={(nextUrl) =>
+                        setMcForm((prev) => ({ ...prev, videoUrl: nextUrl }))
                       }
-                      placeholder="https://youtube.com/..."
-                      className="w-full px-3 py-2 text-sm bg-[#FFFFFF] border border-[#EDE4E5]"
+                      onNotice={showNotice}
                     />
                   </div>
                 </div>

@@ -2,6 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getCountFromServer,
   getDoc,
   getDocs,
   limit,
@@ -21,6 +22,7 @@ import {
   db,
   DEFAULT_AUTHORIZED_EMAILS,
   handleFirestoreError,
+  isOfflineError,
   OperationType,
 } from '../firebase';
 import {
@@ -30,6 +32,7 @@ import {
   EnquiryType,
   FounderProfile,
   McPortfolioItem,
+  PostComment,
   RadioProgramme,
   RadioSettings,
 } from '../types';
@@ -234,6 +237,10 @@ export async function fetchFounderProfile(): Promise<{
       },
     };
   } catch (error) {
+    if (isOfflineError(error)) {
+      console.warn('Firestore offline: using default founder profile until connection returns.');
+      return { profile: DEFAULT_FOUNDER_PROFILE, existsInCloud: false };
+    }
     handleFirestoreError(error, OperationType.GET, path);
   }
 }
@@ -341,6 +348,10 @@ export async function fetchEducationItems(): Promise<{
       });
     return { items, existsInCloud: true };
   } catch (error) {
+    if (isOfflineError(error)) {
+      console.warn('Firestore offline: education library will refresh when online.');
+      return { items: [], existsInCloud: false };
+    }
     handleFirestoreError(error, OperationType.LIST, EDUCATION_COL);
   }
 }
@@ -454,6 +465,10 @@ export async function fetchMcPortfolioItems(): Promise<{
     });
     return { items, existsInCloud: true };
   } catch (error) {
+    if (isOfflineError(error)) {
+      console.warn('Firestore offline: using default MC portfolio until connection returns.');
+      return { items: DEFAULT_MC_PORTFOLIO, existsInCloud: false };
+    }
     handleFirestoreError(error, OperationType.LIST, PORTFOLIO_COL);
   }
 }
@@ -709,6 +724,10 @@ export async function fetchRadioSettings(): Promise<{
       },
     };
   } catch (error) {
+    if (isOfflineError(error)) {
+      console.warn('Firestore offline: using default radio settings until connection returns.');
+      return { settings: DEFAULT_RADIO_SETTINGS, existsInCloud: false };
+    }
     handleFirestoreError(error, OperationType.GET, path);
   }
 }
@@ -774,6 +793,10 @@ export async function fetchRadioProgrammes(includeUnpublished = false): Promise<
     });
     return items.sort((a, b) => (b.broadcastDate || '').localeCompare(a.broadcastDate || ''));
   } catch (error) {
+    if (!includeUnpublished && isOfflineError(error)) {
+      console.warn('Firestore offline: radio programmes will refresh when online.');
+      return [];
+    }
     handleFirestoreError(error, OperationType.LIST, RADIO_COL);
   }
 }
@@ -840,3 +863,127 @@ export async function deleteRadioProgrammeInCloud(id: string): Promise<void> {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
+
+// -----------------------------------------------------------------------------
+// Post Likes & Comments (Subcollections under /education/{postId})
+// -----------------------------------------------------------------------------
+export async function fetchPostLikesSummary(
+  postId: string,
+  voterId: string
+): Promise<{ count: number; liked: boolean }> {
+  const likesCol = collection(db, EDUCATION_COL, postId, 'likes');
+  try {
+    const countPromise = getCountFromServer(likesCol);
+    const likedPromise = voterId
+      ? getDoc(doc(db, EDUCATION_COL, postId, 'likes', voterId))
+      : Promise.resolve(null);
+    const [countSnap, likedSnap] = await Promise.all([countPromise, likedPromise]);
+    return {
+      count: countSnap.data().count ?? 0,
+      liked: Boolean(likedSnap && likedSnap.exists()),
+    };
+  } catch (error) {
+    if (isOfflineError(error)) {
+      return { count: 0, liked: false };
+    }
+    handleFirestoreError(error, OperationType.LIST, `${EDUCATION_COL}/${postId}/likes`);
+  }
+}
+
+export async function togglePostLikeInCloud(
+  postId: string,
+  voterId: string,
+  currentlyLiked: boolean
+): Promise<boolean> {
+  const path = `${EDUCATION_COL}/${postId}/likes/${voterId}`;
+  const likeRef = doc(db, EDUCATION_COL, postId, 'likes', voterId);
+  try {
+    if (currentlyLiked) {
+      await deleteDoc(likeRef);
+      return false;
+    }
+    await setDoc(likeRef, { createdAt: serverTimestamp() });
+    return true;
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      currentlyLiked ? OperationType.DELETE : OperationType.CREATE,
+      path
+    );
+  }
+}
+
+export async function fetchPostComments(postId: string): Promise<PostComment[]> {
+  const path = `${EDUCATION_COL}/${postId}/comments`;
+  try {
+    const q = query(
+      collection(db, EDUCATION_COL, postId, 'comments'),
+      orderBy('createdAt', 'desc'),
+      limit(100)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        authorName: data.authorName ?? 'Reader',
+        content: data.content ?? '',
+        isAdminReply: Boolean(data.isAdminReply),
+        createdAt: timestampToIso(data.createdAt),
+      };
+    });
+  } catch (error) {
+    if (isOfflineError(error)) {
+      return [];
+    }
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function addPostCommentInCloud(
+  postId: string,
+  authorName: string,
+  content: string,
+  isAdminReply: boolean
+): Promise<PostComment> {
+  const commentId = sanitizeId('cmt');
+  const path = `${EDUCATION_COL}/${postId}/comments/${commentId}`;
+  const safeName = clampStr(authorName, 80);
+  const safeContent = clampStr(content, 1500);
+  if (safeName.length < 2) {
+    throw new Error('Please enter your name (at least 2 characters).');
+  }
+  if (safeContent.length < 2) {
+    throw new Error('Please enter a comment before posting.');
+  }
+  try {
+    await setDoc(doc(db, EDUCATION_COL, postId, 'comments', commentId), {
+      authorName: safeName,
+      content: safeContent,
+      isAdminReply: Boolean(isAdminReply),
+      createdAt: serverTimestamp(),
+    });
+    return {
+      id: commentId,
+      authorName: safeName,
+      content: safeContent,
+      isAdminReply: Boolean(isAdminReply),
+      createdAt: new Date().toISOString(),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function deletePostCommentInCloud(
+  postId: string,
+  commentId: string
+): Promise<void> {
+  const path = `${EDUCATION_COL}/${postId}/comments/${commentId}`;
+  try {
+    await deleteDoc(doc(db, EDUCATION_COL, postId, 'comments', commentId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+

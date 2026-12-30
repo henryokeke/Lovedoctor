@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Play, Search, X } from 'lucide-react';
+import { Play, Search, Trash2, X } from 'lucide-react';
 import {
   AudienceType,
   EducationCategory,
@@ -8,12 +8,21 @@ import {
 } from '../types';
 import { BRAND_IMAGES } from '../data/defaultData';
 import { SafeImage } from './SafeImage';
-import { formatShortDate, parseEmbedVideoUrl, safeExternalUrl } from '../utils/storage';
+import { PostEngagement } from './PostEngagement';
+import {
+  formatShortDate,
+  isDirectVideoUrl,
+  parseEmbedVideoUrl,
+  safeExternalUrl,
+} from '../utils/storage';
 
 interface EducationPageProps {
   items: EducationItem[];
   selectedItem: EducationItem | null;
+  isAdmin?: boolean;
+  adminName?: string;
   onSelectItem: (item: EducationItem | null) => void;
+  onDeletePost?: (id: string) => Promise<void>;
 }
 
 const CATEGORY_OPTIONS = ['All', ...Object.values(EducationCategory)] as const;
@@ -22,8 +31,13 @@ const AUDIENCE_OPTIONS = ['All', ...Object.values(AudienceType)] as const;
 export const EducationPage: React.FC<EducationPageProps> = ({
   items,
   selectedItem,
+  isAdmin = false,
+  adminName,
   onSelectItem,
+  onDeletePost,
 }) => {
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [category, setCategory] = useState<string>('All');
   const [topic, setTopic] = useState<string>('All');
   const [audience, setAudience] = useState<string>('All');
@@ -59,6 +73,19 @@ export const EducationPage: React.FC<EducationPageProps> = ({
 
   const embedUrl = selectedItem ? parseEmbedVideoUrl(selectedItem.videoUrl) : null;
   const safeVideoUrl = selectedItem ? safeExternalUrl(selectedItem.videoUrl) : null;
+  const isUploadedVideo = selectedItem ? isDirectVideoUrl(selectedItem.videoUrl) : false;
+
+  const handleConfirmDelete = async (id: string) => {
+    if (!onDeletePost || deleting) return;
+    setDeleting(true);
+    try {
+      await onDeletePost(id);
+      setConfirmDeleteId(null);
+      onSelectItem(null);
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <main className="max-w-[1200px] mx-auto px-5 md:px-8 pt-12 md:pt-16 pb-10">
@@ -309,14 +336,41 @@ export const EducationPage: React.FC<EducationPageProps> = ({
                 <span aria-hidden="true">·</span>
                 <span>{selectedItem.audience}</span>
               </div>
-              <button
-                type="button"
-                aria-label="Close reader"
-                onClick={() => onSelectItem(null)}
-                className="w-8 h-8 inline-flex items-center justify-center text-[#5C5454] hover:text-[#171414] shrink-0 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                {isAdmin && onDeletePost && (
+                  confirmDeleteId === selectedItem.id ? (
+                    <button
+                      type="button"
+                      disabled={deleting}
+                      onClick={() => handleConfirmDelete(selectedItem.id)}
+                      className="px-2.5 py-1 text-xs font-medium bg-[#9F1239] text-white hover:bg-[#881337] cursor-pointer disabled:opacity-60"
+                    >
+                      {deleting ? 'Deleting...' : 'Confirm delete'}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(selectedItem.id)}
+                      aria-label="Delete post"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#9F1239] border border-[#FECACA] bg-[#FEF2F2] hover:bg-[#FEE2E2] cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete post</span>
+                    </button>
+                  )
+                )}
+                <button
+                  type="button"
+                  aria-label="Close reader"
+                  onClick={() => {
+                    setConfirmDeleteId(null);
+                    onSelectItem(null);
+                  }}
+                  className="w-8 h-8 inline-flex items-center justify-center text-[#5C5454] hover:text-[#171414] shrink-0 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
             <h2
@@ -342,6 +396,16 @@ export const EducationPage: React.FC<EducationPageProps> = ({
                   allowFullScreen
                 />
               </div>
+            ) : isUploadedVideo && safeVideoUrl ? (
+              <div className="aspect-video w-full bg-black mb-8 overflow-hidden">
+                <video
+                  src={safeVideoUrl}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  className="w-full h-full object-contain bg-black"
+                />
+              </div>
             ) : selectedItem.imageUrl ? (
               <div className="aspect-[16/10] w-full bg-[#FDF5F6] mb-8 overflow-hidden">
                 <SafeImage
@@ -353,7 +417,7 @@ export const EducationPage: React.FC<EducationPageProps> = ({
               </div>
             ) : null}
 
-            {safeVideoUrl && !embedUrl && (
+            {safeVideoUrl && !embedUrl && !isUploadedVideo && (
               <div className="mb-6 pb-4 border-b border-[#EDE4E5]">
                 <a
                   href={safeVideoUrl}
@@ -392,6 +456,11 @@ export const EducationPage: React.FC<EducationPageProps> = ({
                 </ul>
               </section>
             )}
+            <PostEngagement
+              postId={selectedItem.id}
+              isAdmin={isAdmin}
+              adminName={adminName}
+            />
           </div>
         </div>
       )}
