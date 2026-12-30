@@ -98,7 +98,12 @@ export async function checkIsAdminUser(user: User | null): Promise<boolean> {
       return true;
     }
   } catch (error) {
-    // Non-authorized users are denied reading accessControl by Firestore rules
+    // If accessControl doc cannot be reached transiently (offline), keep pre-authorized founder working.
+    // Explicit permission-denied (e.g. revoked by owner) falls through to deny.
+    if (isOfflineError(error) && normalizedEmail === AUTHORIZED_FOUNDER_EMAIL.toLowerCase()) {
+      console.warn('Firestore offline during access check; allowing pre-authorized founder email.');
+      return true;
+    }
     console.warn('Access control check denied for user:', normalizedEmail, error);
   }
 

@@ -32,7 +32,7 @@ service cloud.firestore {
     }
 
     function isSuperAdmin() {
-      return isVerifiedEmail() && request.auth.token.email == 'ifeanyihenryokeke71@gmail.com';
+      return isVerifiedEmail() && request.auth.token.email.lower() == 'ifeanyihenryokeke71@gmail.com';
     }
 
     function hasAccessControlDoc() {
@@ -42,13 +42,13 @@ service cloud.firestore {
     function isInAccessControl() {
       return isVerifiedEmail()
         && hasAccessControlDoc()
-        && request.auth.token.email in get(/databases/$(database)/documents/siteContent/accessControl).data.allowedEmails;
+        && request.auth.token.email.lower() in get(/databases/$(database)/documents/siteContent/accessControl).data.allowedEmails;
     }
 
     function isAdmin() {
       return isVerifiedEmail() && (
         isSuperAdmin() ||
-        (!hasAccessControlDoc() && request.auth.token.email == 'deprinceman0110@gmail.com') ||
+        (!hasAccessControlDoc() && request.auth.token.email.lower() == 'deprinceman0110@gmail.com') ||
         isInAccessControl() ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
@@ -380,7 +380,8 @@ service cloud.firestore {
     match /siteContent/accessControl {
       allow get: if isVerifiedEmail() && (
         isSuperAdmin() ||
-        request.auth.token.email in existing().allowedEmails
+        (!hasAccessControlDoc() && request.auth.token.email.lower() == 'deprinceman0110@gmail.com') ||
+        (hasAccessControlDoc() && request.auth.token.email.lower() in existing().allowedEmails)
       );
       allow create: if isSignedIn()
         && isValidAccessControl(incoming())
