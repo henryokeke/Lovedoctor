@@ -1,0 +1,472 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Helpers
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isSuperAdmin() {
+      return isVerifiedEmail() && request.auth.token.email == 'ifeanyihenryokeke71@gmail.com';
+    }
+
+    function hasAccessControlDoc() {
+      return exists(/databases/$(database)/documents/siteContent/accessControl);
+    }
+
+    function isInAccessControl() {
+      return isVerifiedEmail()
+        && hasAccessControlDoc()
+        && request.auth.token.email in get(/databases/$(database)/documents/siteContent/accessControl).data.allowedEmails;
+    }
+
+    function isAdmin() {
+      return isVerifiedEmail() && (
+        isSuperAdmin() ||
+        (!hasAccessControlDoc() && request.auth.token.email == 'deprinceman0110@gmail.com') ||
+        isInAccessControl() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidEmail(val) {
+      return isBoundedString(val, 5, 180) && val.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isOptionalBoundedList(val, maxLen) {
+      return val is list && val.size() <= maxLen;
+    }
+
+    function isValidSocialLinks(links) {
+      return links is map
+        && links.keys().hasAll(['instagram', 'youtube', 'facebook', 'linkedin', 'x', 'tiktok', 'website'])
+        && links.keys().hasOnly(['instagram', 'youtube', 'facebook', 'linkedin', 'x', 'tiktok', 'website'])
+        && isBoundedString(links.instagram, 0, 500)
+        && isBoundedString(links.youtube, 0, 500)
+        && isBoundedString(links.facebook, 0, 500)
+        && isBoundedString(links.linkedin, 0, 500)
+        && isBoundedString(links.x, 0, 500)
+        && isBoundedString(links.tiktok, 0, 500)
+        && isBoundedString(links.website, 0, 500);
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (No existing() or diff() inside helpers)
+    // -------------------------------------------------------------------------
+    function isValidFounderProfile(data) {
+      return data.keys().hasAll([
+          'fullName', 'professionalTitles', 'brandTagline', 'profilePhotoUrl',
+          'introduction', 'biography', 'professionalBackground', 'experience',
+          'qualifications', 'mission', 'vision', 'contactEmail', 'contactPhone',
+          'location', 'socialLinks', 'marriageConnectHeadline',
+          'marriageConnectDescription', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'fullName', 'professionalTitles', 'brandTagline', 'profilePhotoUrl',
+          'introduction', 'biography', 'professionalBackground', 'experience',
+          'qualifications', 'mission', 'vision', 'contactEmail', 'contactPhone',
+          'location', 'socialLinks', 'marriageConnectHeadline',
+          'marriageConnectDescription', 'updatedBy', 'updatedAt'
+        ])
+        && isBoundedString(data.fullName, 1, 120)
+        && isBoundedString(data.professionalTitles, 1, 240)
+        && isBoundedString(data.brandTagline, 1, 200)
+        && isBoundedString(data.profilePhotoUrl, 0, 200000)
+        && isBoundedString(data.introduction, 1, 6000)
+        && isBoundedString(data.biography, 0, 6000)
+        && isBoundedString(data.professionalBackground, 0, 6000)
+        && isOptionalBoundedList(data.experience, 20)
+        && (data.experience.size() == 0 || data.experience[0] is map)
+        && isOptionalBoundedList(data.qualifications, 20)
+        && (data.qualifications.size() == 0 || data.qualifications[0] is map)
+        && isBoundedString(data.mission, 0, 1500)
+        && isBoundedString(data.vision, 0, 1500)
+        && isBoundedString(data.contactEmail, 0, 180)
+        && isBoundedString(data.contactPhone, 0, 60)
+        && isBoundedString(data.location, 0, 160)
+        && isValidSocialLinks(data.socialLinks)
+        && isBoundedString(data.marriageConnectHeadline, 0, 200)
+        && isBoundedString(data.marriageConnectDescription, 0, 3000)
+        && isBoundedString(data.updatedBy, 1, 128)
+        && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAccessControl(data) {
+      return data.keys().hasAll(['ownerEmail', 'allowedEmails', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['ownerEmail', 'allowedEmails', 'updatedBy', 'updatedAt'])
+        && data.ownerEmail == 'ifeanyihenryokeke71@gmail.com'
+        && isOptionalBoundedList(data.allowedEmails, 20)
+        && data.allowedEmails.size() >= 1
+        && data.allowedEmails[0] is string
+        && ('ifeanyihenryokeke71@gmail.com' in data.allowedEmails)
+        && isBoundedString(data.updatedBy, 1, 128)
+        && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidEducationItem(data) {
+      return data.keys().hasAll([
+          'title', 'category', 'topic', 'audience', 'summary', 'content',
+          'durationOrReadTime', 'publishedDate', 'imageUrl', 'videoUrl',
+          'reflectionPrompts', 'featured', 'authorId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'category', 'topic', 'audience', 'summary', 'content',
+          'durationOrReadTime', 'publishedDate', 'imageUrl', 'videoUrl',
+          'reflectionPrompts', 'featured', 'authorId', 'createdAt', 'updatedAt'
+        ])
+        && isBoundedString(data.title, 2, 180)
+        && data.category in ['Articles', 'Video Lessons', 'News', 'Discussions', 'Resources']
+        && isBoundedString(data.topic, 2, 120)
+        && data.audience in ['Couples', 'Singles', 'Preparing for Marriage', 'All Audiences']
+        && isBoundedString(data.summary, 2, 600)
+        && isBoundedString(data.content, 2, 12000)
+        && isBoundedString(data.durationOrReadTime, 0, 60)
+        && isBoundedString(data.publishedDate, 0, 40)
+        && isBoundedString(data.imageUrl, 0, 200000)
+        && isBoundedString(data.videoUrl, 0, 1000)
+        && isOptionalBoundedList(data.reflectionPrompts, 10)
+        && (data.reflectionPrompts.size() == 0 || data.reflectionPrompts[0] is string)
+        && data.featured is bool
+        && isBoundedString(data.authorId, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidMcPortfolioItem(data) {
+      return data.keys().hasAll([
+          'title', 'eventType', 'location', 'date', 'mediaType',
+          'imageUrl', 'videoUrl', 'highlight', 'featured',
+          'authorId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'eventType', 'location', 'date', 'mediaType',
+          'imageUrl', 'videoUrl', 'highlight', 'featured',
+          'authorId', 'createdAt', 'updatedAt'
+        ])
+        && isBoundedString(data.title, 2, 180)
+        && data.eventType in [
+          'Wedding Ceremony', 'Traditional Marriage', 'Engagement Ceremony',
+          'Wedding Reception', 'Anniversary', 'Corporate Event',
+          'Birthday', 'Special Celebration'
+        ]
+        && isBoundedString(data.location, 0, 160)
+        && isBoundedString(data.date, 0, 40)
+        && data.mediaType in ['Photo', 'Video']
+        && isBoundedString(data.imageUrl, 0, 200000)
+        && isBoundedString(data.videoUrl, 0, 1000)
+        && isBoundedString(data.highlight, 2, 2000)
+        && data.featured is bool
+        && isBoundedString(data.authorId, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidEnquiry(data) {
+      return data.keys().hasAll([
+          'type', 'fullName', 'email', 'phone', 'location', 'eventType',
+          'eventDate', 'enquiryFocus', 'message', 'status', 'adminNotes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'type', 'fullName', 'email', 'phone', 'location', 'eventType',
+          'eventDate', 'enquiryFocus', 'message', 'status', 'adminNotes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.type in ['Marriage Connect', 'MC Booking', 'Speaking & Education']
+        && isBoundedString(data.fullName, 2, 120)
+        && isValidEmail(data.email)
+        && isBoundedString(data.phone, 0, 60)
+        && isBoundedString(data.location, 0, 160)
+        && isBoundedString(data.eventType, 0, 120)
+        && isBoundedString(data.eventDate, 0, 40)
+        && isBoundedString(data.enquiryFocus, 0, 160)
+        && isBoundedString(data.message, 5, 3000)
+        && data.status in ['New', 'In Review', 'Responded', 'Archived']
+        && isBoundedString(data.adminNotes, 0, 2000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['email', 'displayName', 'createdAt'])
+        && data.keys().hasOnly(['email', 'displayName', 'createdAt'])
+        && isValidEmail(data.email)
+        && isBoundedString(data.displayName, 0, 120)
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    function isValidRadioSettings(data) {
+      return data.keys().hasAll([
+          'stationName', 'frequency', 'location', 'subtitle',
+          'broadcasterBio', 'schedule', 'topics', 'liveStreamUrl',
+          'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'stationName', 'frequency', 'location', 'subtitle',
+          'broadcasterBio', 'schedule', 'topics', 'liveStreamUrl',
+          'updatedBy', 'updatedAt'
+        ])
+        && isBoundedString(data.stationName, 2, 160)
+        && isBoundedString(data.frequency, 0, 60)
+        && isBoundedString(data.location, 0, 120)
+        && isBoundedString(data.subtitle, 0, 240)
+        && isBoundedString(data.broadcasterBio, 0, 4000)
+        && isOptionalBoundedList(data.schedule, 10)
+        && (data.schedule.size() == 0 || data.schedule[0] is map)
+        && isOptionalBoundedList(data.topics, 15)
+        && (data.topics.size() == 0 || data.topics[0] is string)
+        && isBoundedString(data.liveStreamUrl, 0, 1000)
+        && isBoundedString(data.updatedBy, 1, 128)
+        && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidRadioProgramme(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'topic', 'broadcastDate', 'imageUrl',
+          'audioUrl', 'videoUrl', 'isArchive', 'published',
+          'authorId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'description', 'topic', 'broadcastDate', 'imageUrl',
+          'audioUrl', 'videoUrl', 'isArchive', 'published',
+          'authorId', 'createdAt', 'updatedAt'
+        ])
+        && isBoundedString(data.title, 2, 180)
+        && isBoundedString(data.description, 2, 4000)
+        && isBoundedString(data.topic, 0, 160)
+        && isBoundedString(data.broadcastDate, 0, 40)
+        && isBoundedString(data.imageUrl, 0, 200000)
+        && isBoundedString(data.audioUrl, 0, 1000)
+        && isBoundedString(data.videoUrl, 0, 1000)
+        && data.isArchive is bool
+        && data.published is bool
+        && isBoundedString(data.authorId, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    // -------------------------------------------------------------------------
+    // Health Check Document (startup testConnection)
+    // -------------------------------------------------------------------------
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // -------------------------------------------------------------------------
+    // Founder Profile Singleton (Public read, Authorized Admin write)
+    // -------------------------------------------------------------------------
+    match /siteContent/founderProfile {
+      allow get: if true;
+      allow create: if isSignedIn()
+        && isValidFounderProfile(incoming())
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidFounderProfile(incoming())
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'professionalTitles', 'brandTagline', 'profilePhotoUrl',
+          'introduction', 'biography', 'professionalBackground', 'experience',
+          'qualifications', 'mission', 'vision', 'contactEmail', 'contactPhone',
+          'location', 'socialLinks', 'marriageConnectHeadline',
+          'marriageConnectDescription', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Radio & Broadcast Settings Singleton (Public read, Authorized Admin write)
+    // -------------------------------------------------------------------------
+    match /siteContent/radioSettings {
+      allow get: if true;
+      allow create: if isSignedIn()
+        && isValidRadioSettings(incoming())
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidRadioSettings(incoming())
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'stationName', 'frequency', 'location', 'subtitle',
+          'broadcasterBio', 'schedule', 'topics', 'liveStreamUrl',
+          'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Radio Programmes & Archive (Public reads published; Admin reads/writes all)
+    // -------------------------------------------------------------------------
+    match /radioProgrammes/{itemId} {
+      allow get: if isValidId(itemId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(itemId)
+        && isValidRadioProgramme(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidId(itemId)
+        && isValidRadioProgramme(incoming())
+        && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().authorId == existing().authorId
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'topic', 'broadcastDate', 'imageUrl',
+          'audioUrl', 'videoUrl', 'isArchive', 'published', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(itemId) && isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // Authorized Admin Access Control (Owner manages, Authorized reads)
+    // -------------------------------------------------------------------------
+    match /siteContent/accessControl {
+      allow get: if isVerifiedEmail() && (
+        isSuperAdmin() ||
+        request.auth.token.email in existing().allowedEmails
+      );
+      allow create: if isSignedIn()
+        && isValidAccessControl(incoming())
+        && isSuperAdmin();
+      allow update: if isSignedIn()
+        && isValidAccessControl(incoming())
+        && isSuperAdmin()
+        && incoming().ownerEmail == existing().ownerEmail
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'allowedEmails', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Relationship Education Library (Public read, Authorized Admin write)
+    // -------------------------------------------------------------------------
+    match /education/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create: if isSignedIn()
+        && isValidId(itemId)
+        && isValidEducationItem(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidId(itemId)
+        && isValidEducationItem(incoming())
+        && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().authorId == existing().authorId
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'topic', 'audience', 'summary', 'content',
+          'durationOrReadTime', 'publishedDate', 'imageUrl', 'videoUrl',
+          'reflectionPrompts', 'featured', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(itemId) && isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // MC Portfolio Highlights (Public read, Authorized Admin write)
+    // -------------------------------------------------------------------------
+    match /mcPortfolio/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create: if isSignedIn()
+        && isValidId(itemId)
+        && isValidMcPortfolioItem(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidId(itemId)
+        && isValidMcPortfolioItem(incoming())
+        && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().authorId == existing().authorId
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'eventType', 'location', 'date', 'mediaType',
+          'imageUrl', 'videoUrl', 'highlight', 'featured', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(itemId) && isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // Enquiries Inbox (Public create-only, strictly Admin read/update/delete)
+    // -------------------------------------------------------------------------
+    match /enquiries/{enquiryId} {
+      allow get: if isSignedIn() && isValidId(enquiryId) && isAdmin();
+      allow list: if isSignedIn() && isAdmin();
+      allow create: if isValidId(enquiryId)
+        && isValidEnquiry(incoming())
+        && incoming().status == 'New'
+        && incoming().adminNotes == ''
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(enquiryId)
+        && isValidEnquiry(incoming())
+        && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().type == existing().type
+        && incoming().fullName == existing().fullName
+        && incoming().email == existing().email
+        && incoming().message == existing().message
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'adminNotes', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(enquiryId) && isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // Admin Allowlist (Self-check get, strictly Super Admin manage)
+    // -------------------------------------------------------------------------
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isSuperAdmin());
+      allow list: if isSignedIn() && isSuperAdmin();
+      allow create: if isSignedIn()
+        && isValidId(adminId)
+        && isValidAdminRecord(incoming())
+        && isSuperAdmin();
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(adminId) && isSuperAdmin();
+    }
+  }
+}

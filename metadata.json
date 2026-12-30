@@ -1,0 +1,6 @@
+{
+  "name": "LOVE CLINIC",
+  "description": "Building Healthier Relationships, One Heart at a Time — Relationship education, Marriage Connect, and professional Master of Ceremonies services.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

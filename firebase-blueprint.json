@@ -1,0 +1,293 @@
+{
+  "entities": {
+    "FounderProfile": {
+      "title": "FounderProfile",
+      "description": "Publicly displayed founder identity, introduction, biography, credentials, mission, vision, and Marriage Connect overview for LOVE CLINIC.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "professionalTitles": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "brandTagline": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "profilePhotoUrl": { "type": "string", "maxLength": 200000 },
+        "introduction": { "type": "string", "minLength": 1, "maxLength": 6000 },
+        "biography": { "type": "string", "maxLength": 6000 },
+        "professionalBackground": { "type": "string", "maxLength": 6000 },
+        "experience": { "type": "array", "description": "Up to 20 structured experience items." },
+        "qualifications": { "type": "array", "description": "Up to 20 structured qualification items." },
+        "mission": { "type": "string", "maxLength": 1500 },
+        "vision": { "type": "string", "maxLength": 1500 },
+        "contactEmail": { "type": "string", "maxLength": 180 },
+        "contactPhone": { "type": "string", "maxLength": 60 },
+        "location": { "type": "string", "maxLength": 160 },
+        "socialLinks": { "type": "object", "description": "Social media profile URLs." },
+        "marriageConnectHeadline": { "type": "string", "maxLength": 200 },
+        "marriageConnectDescription": { "type": "string", "maxLength": 3000 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "fullName",
+        "professionalTitles",
+        "brandTagline",
+        "profilePhotoUrl",
+        "introduction",
+        "biography",
+        "professionalBackground",
+        "experience",
+        "qualifications",
+        "mission",
+        "vision",
+        "contactEmail",
+        "contactPhone",
+        "location",
+        "socialLinks",
+        "marriageConnectHeadline",
+        "marriageConnectDescription",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "EducationItem": {
+      "title": "EducationItem",
+      "description": "Educational articles, video lessons, news, discussions, and resources for couples, singles, and those preparing for marriage.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "category": {
+          "type": "string",
+          "enum": ["Articles", "Video Lessons", "News", "Discussions", "Resources"]
+        },
+        "topic": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "audience": {
+          "type": "string",
+          "enum": ["Couples", "Singles", "Preparing for Marriage", "All Audiences"]
+        },
+        "summary": { "type": "string", "minLength": 2, "maxLength": 600 },
+        "content": { "type": "string", "minLength": 2, "maxLength": 12000 },
+        "durationOrReadTime": { "type": "string", "maxLength": 60 },
+        "publishedDate": { "type": "string", "maxLength": 40 },
+        "imageUrl": { "type": "string", "maxLength": 200000 },
+        "videoUrl": { "type": "string", "maxLength": 1000 },
+        "reflectionPrompts": { "type": "array", "description": "Up to 10 discussion questions." },
+        "featured": { "type": "boolean" },
+        "authorId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "category",
+        "topic",
+        "audience",
+        "summary",
+        "content",
+        "durationOrReadTime",
+        "publishedDate",
+        "imageUrl",
+        "videoUrl",
+        "reflectionPrompts",
+        "featured",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "McPortfolioItem": {
+      "title": "McPortfolioItem",
+      "description": "Master of Ceremonies (MC) event highlights, photographs, and videos.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "Wedding Ceremony",
+            "Traditional Marriage",
+            "Engagement Ceremony",
+            "Wedding Reception",
+            "Anniversary",
+            "Corporate Event",
+            "Birthday",
+            "Special Celebration"
+          ]
+        },
+        "location": { "type": "string", "maxLength": 160 },
+        "date": { "type": "string", "maxLength": 40 },
+        "mediaType": { "type": "string", "enum": ["Photo", "Video"] },
+        "imageUrl": { "type": "string", "maxLength": 200000 },
+        "videoUrl": { "type": "string", "maxLength": 1000 },
+        "highlight": { "type": "string", "minLength": 2, "maxLength": 2000 },
+        "featured": { "type": "boolean" },
+        "authorId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "eventType",
+        "location",
+        "date",
+        "mediaType",
+        "imageUrl",
+        "videoUrl",
+        "highlight",
+        "featured",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Enquiry": {
+      "title": "Enquiry",
+      "description": "Private enquiries for Marriage Connect, MC Event Bookings, and Speaking & Education.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["Marriage Connect", "MC Booking", "Speaking & Education"]
+        },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "minLength": 5, "maxLength": 180 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "location": { "type": "string", "maxLength": 160 },
+        "eventType": { "type": "string", "maxLength": 120 },
+        "eventDate": { "type": "string", "maxLength": 40 },
+        "enquiryFocus": { "type": "string", "maxLength": 160 },
+        "message": { "type": "string", "minLength": 5, "maxLength": 3000 },
+        "status": {
+          "type": "string",
+          "enum": ["New", "In Review", "Responded", "Archived"]
+        },
+        "adminNotes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "type",
+        "fullName",
+        "email",
+        "phone",
+        "location",
+        "eventType",
+        "eventDate",
+        "enquiryFocus",
+        "message",
+        "status",
+        "adminNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized admin UID allowlist document.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 5, "maxLength": 180 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "displayName", "createdAt"]
+    },
+    "AccessControl": {
+      "title": "AccessControl",
+      "description": "Owner-managed allowlist of authorized admin email addresses stored at /siteContent/accessControl.",
+      "type": "object",
+      "properties": {
+        "ownerEmail": { "type": "string", "minLength": 5, "maxLength": 180 },
+        "allowedEmails": { "type": "array", "description": "Up to 20 lowercase authorized email addresses." },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerEmail", "allowedEmails", "updatedBy", "updatedAt"]
+    },
+    "RadioSettings": {
+      "title": "RadioSettings",
+      "description": "Broadcast station name, frequency, schedule, topics, bio, and optional live-stream URL stored at /siteContent/radioSettings.",
+      "type": "object",
+      "properties": {
+        "stationName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "frequency": { "type": "string", "maxLength": 60 },
+        "location": { "type": "string", "maxLength": 120 },
+        "subtitle": { "type": "string", "maxLength": 240 },
+        "broadcasterBio": { "type": "string", "maxLength": 4000 },
+        "schedule": { "type": "array", "description": "Up to 10 programme schedule entries." },
+        "topics": { "type": "array", "description": "Up to 15 broadcast topics." },
+        "liveStreamUrl": { "type": "string", "maxLength": 1000 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "stationName",
+        "frequency",
+        "location",
+        "subtitle",
+        "broadcasterBio",
+        "schedule",
+        "topics",
+        "liveStreamUrl",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "RadioProgramme": {
+      "title": "RadioProgramme",
+      "description": "Owner-uploaded radio programme highlights, photographs, audio recordings, videos, and archive entries.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "description": { "type": "string", "minLength": 2, "maxLength": 4000 },
+        "topic": { "type": "string", "maxLength": 160 },
+        "broadcastDate": { "type": "string", "maxLength": 40 },
+        "imageUrl": { "type": "string", "maxLength": 200000 },
+        "audioUrl": { "type": "string", "maxLength": 1000 },
+        "videoUrl": { "type": "string", "maxLength": 1000 },
+        "isArchive": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "authorId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "description",
+        "topic",
+        "broadcastDate",
+        "imageUrl",
+        "audioUrl",
+        "videoUrl",
+        "isArchive",
+        "published",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/siteContent/{docId}": {
+      "schema": { "$ref": "#/entities/FounderProfile" },
+      "description": "Stores founderProfile (public), radioSettings (public), and accessControl (owner/authorized emails only)."
+    },
+    "/radioProgrammes/{itemId}": {
+      "schema": { "$ref": "#/entities/RadioProgramme" },
+      "description": "Radio programme highlights, recordings, videos, and archives managed by admin."
+    },
+    "/education/{itemId}": {
+      "schema": { "$ref": "#/entities/EducationItem" },
+      "description": "Publicly readable relationship education library managed by admin."
+    },
+    "/mcPortfolio/{itemId}": {
+      "schema": { "$ref": "#/entities/McPortfolioItem" },
+      "description": "Publicly readable MC event portfolio highlights managed by admin."
+    },
+    "/enquiries/{enquiryId}": {
+      "schema": { "$ref": "#/entities/Enquiry" },
+      "description": "Write-only public enquiry submissions; strictly admin-only reads, updates, and deletes."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role records keyed by Firebase Auth UID."
+    }
+  }
+}
